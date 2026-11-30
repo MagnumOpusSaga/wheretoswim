@@ -188,6 +188,10 @@ REPORT_DATE = "2026-11-24"   # EEA:n kausi 2025; vaihda kun kauden 2026 luokat p
 def beach_ok(i): return S[i][6][0] in "EGSP" and (bool(T["sst"][i]) or bool(T["lake"][i]))
 def beach_mod(i): return today if T["sst"][i] else T["lake"][i][0][-1][0]
 def langs_for(cc): return [""] + LOCAL.get(cc, [])
+# Rantasivujen kieliportti (Branu 30.11.2026 "tee N51-it"): italiankieliset rantasivut noindex ja pois sivukartasta,
+# koska italian kysynnästä ei ole näyttöä (spämmisuoja sääntö 5). Kaupunki-, maa- ja kohdesivut pysyvät ennallaan. Sama BEACH_NOLANG workerissa.
+BEACH_NOLANG = {"it"}
+def beach_langs(cc): return [x for x in langs_for(cc) if x not in BEACH_NOLANG]
 idx_of = {s_[0]: i for i, s_ in enumerate(S)}
 B = "https://wheretoswimtoday.com"
 urls = [(f"{B}/", today)]
@@ -216,7 +220,7 @@ for (cc, sl), t in sorted(towns.items()):
 for i, s in enumerate(S):
     for L in LANGS:
         gate["beach"][1] += 1
-        if beach_ok(i) and L in langs_for(s[10]):
+        if beach_ok(i) and L in beach_langs(s[10]):
             gate["beach"][0] += 1
             urls.append((f"{B}{'/' + L if L else ''}/beach/{s[0]}/{slug(s[1] + ' ' + s[2])}", beach_mod(i)))
 print("portti: rannat", gate["beach"][0], "/", gate["beach"][1], "· kaupungit", gate["town"][0], "/", gate["town"][1], "· sivukartta", len(urls))

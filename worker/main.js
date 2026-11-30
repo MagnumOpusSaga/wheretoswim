@@ -236,7 +236,7 @@ async function beach(env, url, l, id) {
       h += `<section style="margin:0 0 18px"><h2>${U.warmH}</h2><div class="cmp">${rows.map(r => `<a href="${r.href}"${r.me ? ` class="me"` : ""}><span class="nm"><b>${esc(r.nm)}</b><span>${esc(r.where)}</span></span><span class="tr"><i style="width:${tw(r.t)}%;background:${tempColor(r.t)}"></i></span><span class="v">${nf(r.t, 1, l)}°</span></a>`).join("")}</div></section>`;
     }
   }
-  const ok = beachOk(b), hl = langsFor(b.c);
+  const ok = beachOk(b), hl = beachLangs(b.c);
   // kumppanilohko vain sivulle, jolla on omaa dataa, ja täytenä vain kohdealueiden rannoilla (matka on luonteva seuraava askel); muualla vain lentoasema (N51)
   if (ok) h += trip(l, b, g, !!rg);
   h += `<section class="panel"><h2>${s.histH}</h2><div class="hist">${[2025, 2024, 2023, 2022, 2021].map((y, k) => `<span>${qi(b.h[k])}${y}${COL(l)} ${s.q[b.h[k]] || s.q["-"]}</span>`).join("")}</div><p class="muted" style="margin:10px 0 0">${s.histNote}</p></section>`;
@@ -590,6 +590,9 @@ async function reportPage(env, url, l) {
 // rantasivu: EU-laatuluokka + oma lämpötila; kielet en + rannan oma kieli. Kaupunki: ≥3 rantaa, joista ≥1 läpäisee.
 const LOCAL = { FI: ["fi"], DE: ["de"], AT: ["de"], LU: ["fr", "de"], FR: ["fr"], ES: ["es"], IT: ["it"], NL: ["nl"], BE: ["nl", "fr"], CH: ["de", "fr", "it"] };
 const langsFor = cc => ["en", ...(LOCAL[cc] || [])];
+// Rantasivujen kieliportti (Branu 30.11.2026 "tee N51-it"): italiankieliset rantasivut noindex, ei hreflangia it-versioon. Sama BEACH_NOLANG 07_beach_shards.py:ssä.
+const BEACH_NOLANG = new Set(["it"]);
+const beachLangs = cc => langsFor(cc).filter(x => !BEACH_NOLANG.has(x));
 const beachOk = b => !!b && "EGSP".includes((b.h || "-")[0]) && !!(b.sst || b.lake);
 const GO_P = { "4114": "flights", "4845": "car", "4129": "claim" };
 function goRedirect(request, env, ctx, url) {
