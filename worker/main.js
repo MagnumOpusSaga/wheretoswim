@@ -173,7 +173,7 @@ async function beach(env, url, l, id) {
   if (!m) return notFound(l);
   const canonical = beachPath(l, m.id, m.name, m.town);
   if (decodeURIComponent(url.pathname) !== decodeURIComponent(canonical)) return Response.redirect(HOST + canonical, 301);
-  const [g, C, W] = await Promise.all([asset(env, o, `/data/g/${m.shard}.json`), countries(env, o), asset(env, o, "/data/warm.json").catch(() => null)]);
+  const [g, C] = await Promise.all([asset(env, o, `/data/g/${m.shard}.json`), countries(env, o)]);
   const b = g.b[m.id]; if (!b) return notFound(l);
   const twin = twinIdx(idx), name = dn(m.name, twin), town = m.town, cn = cname(b.c, l), q = s.q[b.h[0]] || s.q["-"];
   const today = todayIso(), d0 = dIdx(g.d);
@@ -221,27 +221,29 @@ async function beach(env, url, l, id) {
       return `<a href="${beachPath(l, n.id, n.name, n.town)}"><span class="tt">${nt != null ? nf(nt, 0, l) + "°" : "–"}</span><span class="nm"><b>${esc(dn(n.name, twin))}</b><span>${qi(n.q)}${s.q[n.q] || s.q["-"]}${km != null ? ` · ${nf(km, 1, l)} km` : ""}</span></span></a>`; }).join("")}</div>`;
     if (tsl) h += `<p style="margin:0 0 18px"><a href="${P(l)}/beaches/${csl}/${tsl}/">${esc(U.allTown(town))} →</a></p>`;
   } else if (tsl) h += `<p><a href="${P(l)}/beaches/${csl}/${tsl}/">${esc(U.allTown(town))} →</a></p>`;
-  // lämpimämpää vettä samalla viikolla (sama päivä, sama lähde)
+  // lämpimämpää vettä samalla viikolla: lähimmät kohdealueet, joissa meri on tänään ≥ 1 °C lämpimämpi (sama lähde).
+  // Lista lasketaan rannan sijainnista, joten se vaihtuu alueittain (spämmisuoja N51: ei samaa listaa joka rannalle).
   const RG = await asset(env, o, "/data/regions.json").catch(() => null), rg = RG && RG.r.find(r => inBox(r, b.la, b.lo));
   if (rg) h += `<a class="todayb" href="${P(l)}/destination/${rg.s}/"><span><b>${esc(rg.nm[l] || rg.nm.en)}</b><span>${esc(DS[l].inDest(rg.nm[l] || rg.nm.en).replace(" →", ""))}</span></span><em>→</em></a>`;
-  if (W && tNow != null) {
-    const wd = dIdx(W.d);
-    const rows = W.r.filter(r => r[4] && r[4][wd] != null && r[4][wd] >= tNow + 0.5 && !(r[0] === b.c && r[2] === town))
-      .sort((a, c) => c[4][wd] - a[4][wd]).slice(0, 4)
-      .map(r => ({ nm: r[2], where: r[3] || cnameBare(r[0], l), t: r[4][wd], href: `${P(l)}/beaches/${cslugOf(C, r[0])}/${r[1]}/` }));
+  if (RG && tNow != null) {
+    const ctr = r => [(r.bb[0] + r.bb[2]) / 2, (r.bb[1] + r.bb[3]) / 2];
+    const rows = RG.r.filter(r => r !== rg && !r.ov && r.bb && regT(RG, r) != null && regT(RG, r) >= tNow + 1)
+      .map(r => ({ r, km: hav(b.la, b.lo, ...ctr(r)) })).sort((x, y) => x.km - y.km).slice(0, 3)
+      .map(({ r, km }) => ({ nm: r.nm[l] || r.nm.en, where: `${cnameBare(r.cc, l)} · ${nf(Math.round(km / 10) * 10, 0, l)} km`, t: regT(RG, r), href: `${P(l)}/destination/${r.s}/` }));
     if (rows.length) {
       rows.push({ nm: name, where: U.me, t: tNow, href: canonical, me: true });
       const tw = t => Math.max(8, Math.min(100, Math.round((t - 10) / 18 * 100)));
-      h += `<section style="margin:0 0 18px"><h2 style="margin-bottom:2px">${U.warmH}</h2><p class="muted" style="margin:0 0 8px">${U.warmSub}</p><div class="cmp">${rows.map(r => `<a href="${r.href}"${r.me ? ` class="me"` : ""}><span class="nm"><b>${esc(r.nm)}</b><span>${esc(r.where)}</span></span><span class="tr"><i style="width:${tw(r.t)}%;background:${tempColor(r.t)}"></i></span><span class="v">${nf(r.t, 1, l)}°</span></a>`).join("")}</div></section>`;
+      h += `<section style="margin:0 0 18px"><h2>${U.warmH}</h2><div class="cmp">${rows.map(r => `<a href="${r.href}"${r.me ? ` class="me"` : ""}><span class="nm"><b>${esc(r.nm)}</b><span>${esc(r.where)}</span></span><span class="tr"><i style="width:${tw(r.t)}%;background:${tempColor(r.t)}"></i></span><span class="v">${nf(r.t, 1, l)}°</span></a>`).join("")}</div></section>`;
     }
   }
   const ok = beachOk(b), hl = langsFor(b.c);
-  if (ok) h += trip(l, b, g);   // kumppanilohko vain sivulle, jolla on omaa dataa
+  // kumppanilohko vain sivulle, jolla on omaa dataa, ja täytenä vain kohdealueiden rannoilla (matka on luonteva seuraava askel); muualla vain lentoasema (N51)
+  if (ok) h += trip(l, b, g, !!rg);
   h += `<section class="panel"><h2>${s.histH}</h2><div class="hist">${[2025, 2024, 2023, 2022, 2021].map((y, k) => `<span>${qi(b.h[k])}${y}${COL(l)} ${s.q[b.h[k]] || s.q["-"]}</span>`).join("")}</div><p class="muted" style="margin:10px 0 0">${s.histNote}</p></section>`;
   if (b.smp) h += `<h2>${s.smpH}</h2><table><tr><td>${s.dateH}</td><td>${dayFmt(b.smp[0], l)} ${b.smp[0].slice(0, 4)}</td></tr><tr><td>${s.ecoli}</td><td>${esc(b.smp[1] ?? "–")} /100 ml</td></tr><tr><td>${s.entero}</td><td>${esc(b.smp[2] ?? "–")} /100 ml</td></tr></table><p class="muted">${s.smpSrc}</p>`;
   if (b.ev) h += `<h2>${s.evH}</h2><ul>${Object.entries(b.ev).map(([k, n]) => `<li>${esc(l === "fr" ? k : (EV[l] && EV[l][k]) || EV_EN[k] || k)}${n > 1 ? ` (${n}×)` : ""}</li>`).join("")}</ul>`;
   h += `<p><a href="${P(l)}/embed/?b=${encodeURIComponent(m.id)}">&lt;/&gt; ${s.embedLink}</a></p>`;
-  h += `<div class="disc">${s.disc(esc(longDate(g.f, l)))}</div>` + shareJs(l);
+  h += `<div class="disc">${s.disc("")}</div>` + shareJs(l);   // päivitysaika näkyy jo otsikon alla (N51: vähemmän vakiotekstiä)
   return page(l, { ads: true, title: s.beachTitle(name, town), desc, path, head, body: h, hl, noindex: !ok || !hl.includes(l) });
 }
 
@@ -394,17 +396,19 @@ document.getElementById("cp").onclick=async()=>{ if(!sel) return; try{ await nav
 // beach (rantasivu), month (kuukausisivu), destination (kohdesivu), flightdelay (lento-opas); staattiset Lämmin meri -sivut: warm.
 const sub = (u, id) => u.replace(/sub_id=[^&]*/, "sub_id=" + id);
 const affB = (href, text, l) => `<a class="ab" href="${esc(goU(href))}" rel="sponsored nofollow noopener" target="_blank"><span>${text}</span><small class="aff">${BOX[l].aff}</small></a>`;
-function trip(l, b, g) {
+function trip(l, b, g, full = true) {
   if (!b.ap || !b.ap.length || !g.a) return "";
   const x = BOX[l], U = UI[l], [c0, km0] = b.ap[0], a0 = g.a[c0] || [c0, ""], city = a0[1] || a0[0];
   let h = `<p>✈️ ${esc(x.ap(city, c0, km0))}</p>`;
   if (b.ap[1]) { const [c1, km1] = b.ap[1], a1 = g.a[c1] || [c1, ""]; h += `<p>✈️ ${esc(x.big(a1[1] || a1[0], c1, km1))}</p>`; }
+  if (!full) return `<section class="trip"><div class="hd"><h2>${U.tripH}</h2></div>${h}</section>`;
   h += AFF.flights ? affB(sub(AFF.flights, "beach").replace("{IATA}", c0), U.flBtn, l)
     : `<a class="ab" href="https://www.google.com/travel/flights?q=${encodeURIComponent("Flights to " + c0)}" rel="nofollow noopener" target="_blank"><span>${U.flBtn}</span></a>`;
   if (AFF.car) h += affB(sub(AFF.car, "beach"), U.carBtn, l);
   // lentokorvaus: kysymys + tieto tekstinä, tarkistus kumppanilinkkinä ja opas samassa kohdassa
   const dl = x.delay.replaceAll("AirHelp", AFF.claimName || "AirHelp"), cut = dl.lastIndexOf(". ");
-  const dTxt = cut > 0 ? dl.slice(0, cut + 1) : dl, dAct = cut > 0 ? dl.slice(cut + 2) : "";
+  // rannalla vain kysymys + oikeudet-linkki (summa ja säännöt lento-oppaassa; N51: vähemmän vakiotekstiä, ei korvauslupauksia)
+  const q = dl.indexOf("?"), dTxt = q > 0 ? dl.slice(0, q + 1) : (cut > 0 ? dl.slice(0, cut + 1) : dl), dAct = cut > 0 ? dl.slice(cut + 2) : "";
   h += `<div style="border-top:1px solid var(--line);margin:14px 0 0;padding:12px 0 0"><p style="margin:0">${esc(dTxt)} <a href="${P(l)}/flight-delay/">${U.rights} →</a></p>${AFF.claim && dAct ? affB(sub(AFF.claim, "beach"), esc(dAct), l) : ""}</div>`;
   return `<section class="trip"><div class="hd"><h2>${U.tripH}</h2></div>${h}</section>`;
 }
