@@ -3,6 +3,8 @@ name: Daily update
 on:
   schedule:
     - cron: "17 3 * * *"   # joka aamu ~05–06 Suomen aikaa
+    - cron: "47 4 * * *"   # varaajo: GitHubin ajastus myöhästyy tai ohittaa ajoja (29.–30.11. 9–10 h)
+    - cron: "17 6 * * *"   # varaajo 2
   workflow_dispatch:        # käsin: Actions → Daily update → Run workflow
     inputs:
       force:
@@ -22,7 +24,22 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Varaajot: ajastettu ajo ohitetaan, jos tämän päivän data on jo verkossa (/data/status.json).
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.c.outputs.run }}
+    steps:
+      - id: c
+        run: |
+          today=$(date -u +%F)
+          live=$(curl -s --max-time 20 https://wheretoswimtoday.com/data/status.json | python3 -c 'import sys,json; print(json.load(sys.stdin).get("date",""))' 2>/dev/null || true)
+          echo "live=$live today=$today event=${{ github.event_name }}"
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$live" = "$today" ]; then echo "run=false" >> "$GITHUB_OUTPUT"; else echo "run=true" >> "$GITHUB_OUTPUT"; fi
+
   update:
+    needs: check
+    if: needs.check.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
