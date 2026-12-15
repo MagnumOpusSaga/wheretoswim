@@ -635,18 +635,32 @@ function bars(vals, labels, hi){
   const mn=Math.min(...vals)-1.5, mx=Math.max(...vals)+.5;
   return `<div class="bars">`+vals.map((t,k)=>`<div class="b"><em>${tv(t)}</em><i style="height:${Math.max(8,(t-mn)/(mx-mn||1)*60)}px;background:${tempColor(t)};${k===hi?"outline:2px solid #0F2533;outline-offset:1px":""}"></i><span>${labels[k]}</span></div>`).join("")+`</div>`;
 }
+function swimScore(qk, tNow, w0){
+  if(qk==="P") return 15;
+  const qPts = qk==="E"?40 : qk==="G"?32 : qk==="S"?20 : 25;
+  const tPts = tNow==null ? 20 : tNow>=21&&tNow<=27 ? 40 : tNow>=18 ? 34 : tNow>=15 ? 24 : tNow>=11 ? 14 : 6;
+  let wPts = 14;
+  if(w0){
+    const air = w0[1], wnd = w0[3]||0, rain = w0[4]||0;
+    wPts = 20 - (wnd>8?7:wnd>5?3:0) - (rain>=2?7:rain>=0.5?3:0) - (air<15?4:0);
+  }
+  return Math.max(5, Math.min(100, Math.round(qPts + tPts + Math.max(0, wPts))));
+}
 function openSheet(i, pan=true){
   current=i; const t=L_(), s=S[i], x=T.sst[i], lk=T.lake[i], wxi=T.wx_cell[i], wx = wxi!=null? T.wx[wxi]: null;
   document.getElementById("shName").textContent = title(s[1]);
   document.getElementById("shMeta").textContent = [s[2], t.type[s[3]], cname(s[10])].filter(Boolean).join(" · ");
   const wxNow = wx? wx.filter(r=>r[0]>=TODAY) : null, qk=s[6][0], qn=t.q[qk], tNow=tempOf(i,D0), w0=wxNow&&wxNow.length?wxNow[0]:null;
   const air = w0? t.airNow(t0(w0[1]), WX(w0[5]), wind(w0[3])) : "";
+  const sc = swimScore(qk, tNow, w0), scCol = sc>=80?"#0B7A40":sc>=60?"#0284c7":sc>=40?"#b45309":"#b91c1c";
+  const scLbl = LANG==="fi"?"Uimapisteet":LANG==="de"?"Bade-Score":LANG==="fr"?"Score baignade":LANG==="es"?"Índice baño":LANG==="it"?"Indice bagno":LANG==="nl"?"Zwemscore":"Swim Score";
+  const scBadge = `<span style="display:inline-block;margin-bottom:5px;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:700;background:${scCol}20;color:${scCol}">${scLbl} ${sc}/100</span><br>`;
   let h="";
   const qtxt = qk==="E"||qk==="G" ? t.qGood(qn) : qk==="P" ? t.qPoor : t.qOther(qn);
   if(tNow!=null){
-    h+=`<div class="today" style="background:${tempColor(tNow)}1f"><div class="big">${t0(tNow)}<small>${unitSw()}</small></div><div class="txt"><b>${waterWord(tNow)}</b>${!x&&lk?t.measured(fmtD(lk[0][lk[0].length-1][0])):""}${qtxt}${air}</div></div>`;
+    h+=`<div class="today" style="background:${tempColor(tNow)}1f"><div class="big">${t0(tNow)}<small>${unitSw()}</small></div><div class="txt">${scBadge}<b>${waterWord(tNow)}</b>${!x&&lk?t.measured(fmtD(lk[0][lk[0].length-1][0])):""}${qtxt}${air}</div></div>`;
   } else {
-    h+=`<div class="today" style="background:var(--sand)"><div class="txt"><b>${qn} (EU 2025)</b>${t.noTempYet}${air}</div></div>`;
+    h+=`<div class="today" style="background:var(--sand)"><div class="txt">${scBadge}<b>${qn} (EU 2025)</b>${t.noTempYet}${air}</div></div>`;
   }
   const yrs=[2025,2024,2023,2022,2021];
   h+=`<div class="sec"><h3>${t.secQ}</h3><div class="qrow"><span class="badge" style="background:${QC[qk]};color:${qk==="G"||qk==="-"||qk==="N"?"#0F2533":"#fff"}">${qn}</span><div class="hist">`+
