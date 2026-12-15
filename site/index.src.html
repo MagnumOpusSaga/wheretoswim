@@ -783,6 +783,13 @@ qi.addEventListener("input",()=>{
   const v=N(qi.value.trim()); if(v.length<2){res.style.display="none";return;}
   const score=i=> normCom[i]===v?0 : normCom[i].startsWith(v)?1 : normName[i].startsWith(v)?2 : (" "+normName[i]).includes(" "+v)?3 : 4;
   const hits=[]; for(let i=0;i<S.length;i++){ if(norm[i].includes(v)) hits.push(i); }
+  if(!hits.length && v.length>=4){
+    const near1=(a,b)=>{ if(Math.abs(a.length-b.length)>1) return false; let i=0,j=0,e=0; while(i<a.length&&j<b.length){ if(a[i]===b[j]){i++;j++;} else { if(++e>1) return false; if(a.length>b.length) i++; else if(b.length>a.length) j++; else {i++;j++;} } } return e+(a.length-i)+(b.length-j)<=1; };
+    for(let i=0;i<S.length && hits.length<12;i++){
+      const ws=norm[i].split(/\s+/);
+      for(let k=0;k<ws.length;k++){ if(near1(ws[k],v)){ hits.push(i); break; } }
+    }
+  }
   hits.sort((a,b)=>score(a)-score(b));
   const t=L_();
   res.innerHTML = hits.slice(0,10).map(i=>{ const tt=tempOf(i,D0); return `<button data-i="${i}"><span class="dot" style="background:${QC[S[i][6][0]]}"></span><span>${esc(title(S[i][1]))}<div class="sub">${[S[i][2], cname(S[i][10]), t.type[S[i][3]]].filter(Boolean).map(esc).join(" · ")}${tt!=null?` · ${t0(tt)} ${U()}`:""}</div></span></button>`; }).join("") || `<button disabled><span class="sub">${t.none}</span></button>`;
